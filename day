@@ -1,0 +1,173 @@
+#!/usr/bin/env bash
+# Advent of Code helper: scaffold a day, fetch its input, build, run and submit.
+set -euo pipefail
+
+root=$(cd "$(dirname "$0")" && pwd)
+session_file=$HOME/.config/adventofcode.session
+# adventofcode.com asks scripts to say who runs them. Set this to something
+# that identifies you, such as the URL of this repo.
+user_agent=${AOC_USER_AGENT:-advent-of-code helper script}
+
+usage()
+{
+  cat >&2 <<'EOF'
+usage: ./day <command>
+
+  new [DAY]                  create the day's folder, fetch its input and puzzle text
+  fetch [DAY]                fetch the input if missing and refresh the puzzle text
+  run [DAY] [FILE]           build and run on input.txt, or on FILE (e.g. example.txt)
+  fast [DAY] [FILE]          like run, but optimised and without sanitizers
+  submit PART ANSWER [DAY]   submit an answer for part 1 or 2
+  stars                      list the stars earned so far
+
+DAY defaults to today during December. The year is the current event's;
+set AOC_YEAR for another one.
+EOF
+  exit 1
+}
+
+die()
+{
+  echo "day: $*" >&2
+  exit 1
+}
+
+# Calls adventofcode.com as the logged-in user. Arguments go to curl.
+request()
+{
+  [[ -s $session_file ]] || die "no session cookie in $session_file (see README.md)"
+  curl -fsS -A "$user_agent" -b "session=$(<"$session_file")" "$@"
+}
+
+# Prints the <article> elements of the HTML on stdin, converted to FORMAT.
+articles()
+{
+  perl -0ne 'print for /<article.*?<\/article>/gs' | pandoc -f html -t "$1" --wrap=none
+}
+
+fetch_input()
+{
+  [[ -s $dir/input.txt ]] && return
+  request "$url/input" -o "$dir/input.txt" || {
+    rm -f "$dir/input.txt"
+    die "couldn't fetch the input: is the puzzle unlocked and the session cookie still valid?"
+  }
+}
+
+# Part two only appears in the text once part one is solved.
+fetch_puzzle()
+{
+  local html
+  html=$(request "$url") || die "couldn't fetch the puzzle text"
+  articles gfm-raw_html <<<"$html" >"$dir/puzzle.md"
+}
+
+new()
+{
+  mkdir -p "$dir"
+  [[ -e $solution ]] || cp "$root/template.cpp" "$solution"
+  touch "$dir/example.txt"
+  fetch_input
+  fetch_puzzle
+  echo "Ready: ${dir#"$root"/}"
+}
+
+# Builds the day's program as BUILD_TYPE and runs it with the remaining arguments.
+run()
+{
+  local build_type=$1 build target=$year-day$dd
+  shift
+  build=$root/out/$build_type
+  [[ -e $solution ]] || die "no solution for $year day $day yet: ./day new $day"
+
+  # Configure on first use and whenever the day is new to the build tree
+  if [[ ! -d $build/CMakeFiles/$target.dir ]]; then
+    cmake -S "$root" -B "$build" -DCMAKE_BUILD_TYPE="$build_type" >/dev/null
+  fi
+  # clangd reads the compile flags from here
+  ln -sf out/Debug/compile_commands.json "$root/compile_commands.json"
+
+  cmake --build "$build" --target "$target" >/dev/null
+  "$build/$target" "$@"
+}
+
+submit()
+{
+  local html reply
+  html=$(request "$url/answer" --data-urlencode "level=$1" --data-urlencode "answer=$2") ||
+    die "couldn't submit the answer"
+  reply=$(articles plain <<<"$html")
+  echo "$reply"
+  if [[ $reply == *"That's the right answer"* ]]; then
+    fetch_puzzle
+  fi
+}
+
+# Reads the stars from the year's calendar page, where each day is labelled
+# "Day 3", "Day 3, one star" or "Day 3, two stars".
+stars()
+{
+  local html
+  html=$(request "https://adventofcode.com/$year") || die "couldn't fetch the $year calendar"
+  perl -ne '
+    $stars{$1} = $2 eq "two" ? 2 : $2 ? 1 : 0 while /aria-label="Day (\d+)(?:, (one|two) stars?)?"/g;
+    END {
+      printf "Day %2d  %s\n", $_, "*" x $stars{$_} for sort { $a <=> $b } keys %stars;
+      $total += $_ for values %stars;
+      print "$total of ", 2 * keys %stars, " stars\n";
+    }
+  ' <<<"$html"
+}
+
+# Puzzles unlock at midnight US Eastern time, so "today" is the date there.
+read -r this_year this_month today < <(TZ=America/New_York date '+%Y %m %d')
+
+command=${1:-}
+shift || true
+day=
+case $command in
+new | fetch | run | fast)
+  if [[ ${1:-} =~ ^[0-9]+$ ]]; then
+    day=$1
+    shift
+  fi
+  ;;
+submit)
+  [[ $# -eq 2 || $# -eq 3 ]] || usage
+  day=${3:-}
+  ;;
+stars) ;;
+*) usage ;;
+esac
+
+# Outside December the current event is last year's.
+if [[ $this_month == 12 ]]; then
+  year=${AOC_YEAR:-$this_year}
+else
+  year=${AOC_YEAR:-$((this_year - 1))}
+fi
+if [[ $command == stars ]]; then
+  stars
+  exit
+fi
+if [[ -z $day ]]; then
+  [[ $this_month == 12 && $year == "$this_year" ]] || die "which day? e.g. ./day $command 1"
+  day=$today
+fi
+day=$((10#$day))
+dd=$(printf '%02d' "$day")
+dir=$root/$year/day$dd
+solution=$dir/day$dd.cpp
+url=https://adventofcode.com/$year/day/$day
+
+case $command in
+new) new ;;
+fetch)
+  [[ -d $dir ]] || die "no folder for $year day $day yet: ./day new $day"
+  fetch_input
+  fetch_puzzle
+  ;;
+run) run Debug "$@" ;;
+fast) run Release "$@" ;;
+submit) submit "$1" "$2" ;;
+esac

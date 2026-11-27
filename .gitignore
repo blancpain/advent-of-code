@@ -1,1 +1,12 @@
+# Rust (2025)
 target/
+
+# C++
+out/
+.cache/
+compile_commands.json
+
+# Advent of Code asks that inputs and puzzle text aren't shared
+input.txt
+example.txt
+puzzle.md
