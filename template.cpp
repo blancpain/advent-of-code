@@ -1,6 +1,7 @@
+#include <cstdio>
 #include <cstdlib>
 #include <fstream>
-#include <iostream>
+#include <print>
 #include <string>
 #include <vector>
 
@@ -12,7 +13,7 @@ int main(int argc, char* argv[])
   std::ifstream file{std::string{DAY_DIR} + '/' + name};
   if (!file)
   {
-    std::cerr << "Can't open " << name << '\n';
+    std::println(stderr, "Can't open {}", name);
     return EXIT_FAILURE;
   }
 
@@ -25,7 +26,7 @@ int main(int argc, char* argv[])
   long long part1{0};
   long long part2{0};
 
-  std::cout << "Part 1: " << part1 << '\n';
-  std::cout << "Part 2: " << part2 << '\n';
+  std::println("Part 1: {}", part1);
+  std::println("Part 2: {}", part2);
   return EXIT_SUCCESS;
 }
