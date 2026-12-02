@@ -28,8 +28,7 @@ top of `day` to something that identifies you, such as this repo's URL.
 
 ```sh
 ./day new              # create 2026/day01/, fetch input.txt and puzzle.md
-./day run example.txt  # build and run on the example you pasted in
-./day run              # build and run on the real input
+./day run              # build, check the examples, then run on the real input
 ./day submit 1 12345   # submit the answer for part 1
 ./day stars            # list the stars earned so far
 ```
@@ -40,6 +39,37 @@ The day defaults to today during December. Give it for any other day, for
 example `./day run 3` or `./day submit 2 12345 3`. Outside December the year
 defaults to last year's event; set `AOC_YEAR` to pick one.
 
+The script works from any folder, so a shell function or alias that calls it
+saves typing its path:
+
+```fish
+function day
+    command ~/repos/advent-of-code/day $argv
+end
+```
+
+### Examples
+
+Each solution has a `test()` function for the examples in the puzzle text. It
+runs first, and prints `ok` or `FAIL` for each one:
+
+```cpp
+void test()
+{
+  check("one line", part1({"1 2 3"}), 6);
+  check("example.txt", part1(readLines("example.txt")), 100);
+  check("part 2: one line", part2({"1 2 3"}), 7);
+}
+```
+
+The examples for part 2 go in the same function, as more lines that call
+`part2`.
+
+Short examples can go straight into the call. Paste longer ones into the day's
+`example.txt` and read them with `readLines`.
+
+### Slow solutions
+
 `./day fast` runs an optimised build for solutions that are slow under
 `./day run`, which builds with the address and undefined-behaviour sanitizers.
 
@@ -48,7 +78,7 @@ defaults to last year's event; set `AOC_YEAR` to pick one.
 ```
 2026/day01/day01.cpp    the solution, copied from template.cpp
 2026/day01/input.txt    your input
-2026/day01/example.txt  empty, for the example from the puzzle text
+2026/day01/example.txt  empty, for an example too long to write in test()
 2026/day01/puzzle.md    the puzzle text
 ```
 
