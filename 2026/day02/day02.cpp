@@ -29,7 +29,6 @@ long long part1([[maybe_unused]] const std::vector<std::string>& lines)
         currentPos += 1;
         if (currentPos == waypointsLen)
         {
-
           currentPos = 0;
         }
       } while (ch != waypoints[currentPos]);
@@ -41,7 +40,64 @@ long long part1([[maybe_unused]] const std::vector<std::string>& lines)
 
 long long part2([[maybe_unused]] const std::vector<std::string>& lines)
 {
-  return 0;
+  // char startingChar{lines[0][0]};
+
+  std::vector<std::string> rearrangedLines{""};
+
+  for (auto e : lines)
+  {
+
+    for (auto ch : e)
+    {
+
+      if (ch == 'r')
+      {
+        rearrangedLines[0].push_back(ch);
+      }
+    }
+    for (auto ch : e)
+    {
+
+      if (ch == 'v')
+      {
+        rearrangedLines[0].push_back(ch);
+      }
+    }
+    for (auto ch : e)
+    {
+
+      if (ch == 'b')
+      {
+        rearrangedLines[0].push_back(ch);
+      }
+    }
+    for (auto ch : e)
+    {
+
+      if (ch == 'g')
+      {
+        rearrangedLines[0].push_back(ch);
+      }
+    }
+    for (auto ch : e)
+    {
+
+      if (ch == 'y')
+      {
+        rearrangedLines[0].push_back(ch);
+      }
+    }
+    for (auto ch : e)
+    {
+
+      if (ch == 'o')
+      {
+        rearrangedLines[0].push_back(ch);
+      }
+    }
+  }
+
+  return part1(rearrangedLines);
 }
 
 // Reads a file from this day's folder, such as input.txt, one string per line.
